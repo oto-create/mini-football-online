@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>⚽ Mini Football Online 2.0</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    body {
+      margin: 0; background: #0f172a; color: #f8fafc;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-height: 100vh; overflow: hidden; touch-action: none;
+    }
+    .card {
+      background: #1e293b; padding: 24px; border-radius: 18px;
+      width: 92%; max-width: 460px; box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+      border: 1px solid #334155; text-align: center;
+    }
+    h1 { margin: 0 0 14px; font-size: 25px; }
+    input {
+      width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid #475569;
+      background: #0f172a; color: #fff; font-size: 16px; margin-bottom: 12px;
+      text-align: center; outline: none; user-select: text; -webkit-user-select: text;
+    }
+    button {
+      width: 100%; padding: 11px; border: none; border-radius: 10px;
+      font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 8px;
+      transition: transform 0.1s, opacity 0.15s, border-color 0.15s;
+    }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.65; cursor: default; }
+    .btn-green { background: #22c55e; color: #052e16; }
+    .btn-blue { background: #3b82f6; color: #fff; }
+    .btn-gray { background: #334155; color: #e2e8f0; }
+    .row { display: flex; gap: 8px; }
+    .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; text-align: left; }
+    .team-box { background: #0f172a; padding: 11px; border-radius: 12px; min-height: 92px; }
+    .team-red { border-top: 4px solid #ef4444; }
+    .team-blue { border-top: 4px solid #3b82f6; }
+    .player-item { padding: 5px 8px; background: #1e293b; border-radius: 6px; margin-top: 6px; font-size: 14px; }
+    .room-badge {
+      display: inline-block; background: #0f172a; padding: 7px 18px; border-radius: 10px;
+      font-size: 22px; font-weight: 800; letter-spacing: 4px; color: #facc15; margin-bottom: 6px;
+    }
+    .stadium-label { font-size: 12px; color: #94a3b8; margin-top: 8px; text-align: left; }
+    .stadium-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 10px; }
+    .stadium-btn {
+      margin: 0; padding: 8px 6px; font-size: 13px; background: #0f172a; color: #cbd5e1;
+      border: 2px solid #334155; display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .stadium-btn.active { border-color: #facc15; color: #fff; background: #1e293b; }
+    .swatch { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+    .error { color: #f87171; font-size: 14px; min-height: 20px; margin-top: 6px; }
+    #gameWrap {
+      display: none; position: relative; width: 100vw; height: 100vh;
+      align-items: center; justify-content: center; flex-direction: column;
+    }
+    canvas {
+      background: #166534; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+      max-width: 98vw; max-height: 91vh; touch-action: none; cursor: crosshair;
+    }
+    .hud-tip { margin-top: 8px; font-size: 12.5px; color: #94a3b8; text-align: center; padding: 0 10px; }
+    #rematchBtn { display: none; position: absolute; bottom: 26px; width: 220px; z-index: 5; }
+    #muteBtn {
+      position: absolute; top: 14px; right: 16px; width: 44px; height: 44px;
+      padding: 0; margin: 0; border-radius: 12px; background: rgba(15,23,42,0.85);
+      color: #fff; border: 1px solid #475569; font-size: 20px; z-index: 6;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- მთავარი მენიუ -->
+  <div id="menuScreen" class="card">
+    <h1>⚽ Mini Football Online 2.0</h1>
+    <input id="nameInput" placeholder="შენი სახელი (მაგ: Giorgi)" maxlength="14" />
+    <button class="btn-green" id="createBtn">CREATE ROOM</button>
+    <div style="margin: 14px 0; color:#64748b; font-size:13px;">— ან შეუერთდი მეგობრის ოთახს —</div>
+    <div class="row">
+      <input id="codeInput" placeholder="ოთახის კოდი" maxlength="4" style="margin:0; text-transform:uppercase;" />
+      <button class="btn-blue" id="joinBtn" style="margin:0; width: 65%;">JOIN ROOM</button>
+    </div>
+    <div id="errorText" class="error"></div>
+  </div>
+
+  <!-- Party Lobby -->
+  <div id="lobbyScreen" class="card hidden">
+    <div style="font-size:13px; color:#94a3b8;">ოთახის კოდი</div>
+    <div id="lobbyCode" class="room-badge">----</div>
+
+    <div class="teams">
+      <div class="team-box team-red">
+        <strong style="color:#f87171;">წითლები</strong>
+        <div id="redList"></div>
+      </div>
+      <div class="team-box team-blue">
+        <strong style="color:#60a5fa;">ლურჯები</strong>
+        <div id="blueList"></div>
+      </div>
+    </div>
+
+    <div class="stadium-label">აირჩიე სტადიონი:</div>
+    <div class="stadium-grid">
+      <button class="stadium-btn active" data-stadium="classic">
+        <span class="swatch" style="background:#16a34a;"></span> კლასიკური
+      </button>
+      <button class="stadium-btn" data-stadium="futsal">
+        <span class="swatch" style="background:#2563eb;"></span> ფუტსალი
+      </button>
+      <button class="stadium-btn" data-stadium="street">
+        <span class="swatch" style="background:#475569;"></span> ეზოს ასფალტი
+      </button>
+      <button class="stadium-btn" data-stadium="neon">
+        <span class="swatch" style="background:#22d3ee;"></span> ღამის ნეონი
+      </button>
+    </div>
+
+    <div class="row">
+      <button class="btn-gray" id="switchBtn" style="margin:0;">გუნდის შეცვლა</button>
+      <button class="btn-gray" id="gkBtn" style="margin:0;">AI GK: ON</button>
+      <button class="btn-gray" id="botBtn" style="margin:0;">AI ბოტი: ON</button>
+    </div>
+    <button class="btn-green" id="startBtn">თამაშის დაწყება</button>
+    <div id="waitText" style="margin-top:10px; font-size:13px; color:#94a3b8;" class="hidden">ელოდება ოთახის შემქმნელს...</div>
+  </div>
+
+  <!-- თამაშის ეკრანი -->
+  <div id="gameWrap">
+    <button id="muteBtn" title="ხმის ჩართვა/გამორთვა">🔊</button>
+    <canvas id="game" width="1000" height="600"></canvas>
+    <div class="hud-tip" id="controlsTip">
+      WASD: მოძრაობა | მარცხენა კლიკი (დაჭერა): Shot Timing | SPACE: ბლოკი/ვარდნა | E: პასი | F / მარჯვენა კლიკი: დრიბლინგ-ფინტი | SHIFT: სპრინტი
+    </div>
+    <button id="rematchBtn" class="btn-green">ახალი მატჩი</button>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const W = 1000, H = 600, GOAL_TOP = 210, GOAL_BOTTOM = 390;
+
+    const menuScreen = document.getElementById('menuScreen');
+    const lobbyScreen = document.getElementById('lobbyScreen');
+    const gameWrap = document.getElementById('gameWrap');
+    const errorText = document.getElementById('errorText');
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const rematchBtn = document.getElementById('rematchBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const stadiumBtns = document.querySelectorAll('.stadium-btn');
+
+    let myId = null;
+    let gameState = null;
+    let isMobile = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    if (isMobile) document.getElementById('controlsTip').style.display = 'none';
+
+    // === ხმის სინთეზატორი (Web Audio API) ===
+    let audioCtx = null;
+    let muted = false;
+
+    function unlockAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    window.addEventListener('pointerdown', unlockAudio, { once: true });
+    window.addEventListener('keydown', unlockAudio, { once: true });
+
+    muteBtn.onclick = () => {
+      muted = !muted;
+      muteBtn.textContent = muted ? '🔇' : '🔊';
+    };
+
+    function playTone(freq, endFreq, duration, type = 'sine', vol = 0.18, delay = 0) {
+      if (muted || !audioCtx) return;
+      const now = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    function playNoise(duration, vol = 0.12, filterFreq = 900) {
+      if (muted || !audioCtx) return;
+      const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      const src = audioCtx.createBufferSource();
+      src.buffer = buffer;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = filterFreq;
+      const gain = audioCtx.createGain();
+      const now = audioCtx.currentTime;
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      src.start(now);
+    }
+
+    function playSfx(type) {
+      unlockAudio();
+      if (muted || !audioCtx) return;
+      if (type === 'kick') {
+        playTone(170, 52, 0.12, 'triangle', 0.26);
+        playNoise(0.05, 0.1, 600);
+      } else if (type === 'perfect') {
+        playTone(220, 65, 0.16, 'triangle', 0.32);
+        playTone(587, 880, 0.16, 'sine', 0.18, 0.02);
+        playNoise(0.08, 0.14, 900);
+      } else if (type === 'pass') {
+        playTone(260, 110, 0.08, 'sine', 0.18);
+      } else if (type === 'dribble') {
+        playTone(320, 480, 0.09, 'sine', 0.12);
+        playNoise(0.06, 0.08, 1600);
+      } else if (type === 'tackle') {
+        playNoise(0.16, 0.16, 1100);
+        playTone(130, 60, 0.12, 'sawtooth', 0.08);
+      } else if (type === 'save') {
+        playTone(140, 75, 0.1, 'square', 0.15);
+        playNoise(0.08, 0.14, 520);
+      } else if (type === 'wall') {
+        playTone(120, 70, 0.06, 'sine', 0.11);
+      } else if (type === 'post') {
+        playTone(620, 580, 0.25, 'triangle', 0.2);
+        playTone(930, 890, 0.2, 'sine', 0.12);
+      } else if (type === 'whistle') {
+        playTone(2650, 2750, 0.14, 'sine', 0.11, 0);
+        playTone(2780, 2600, 0.22, 'sine', 0.11, 0.16);
+      } else if (type === 'goal') {
+        playTone(523.25, 523.25, 0.14, 'triangle', 0.18, 0);
+        playTone(659.25, 659.25, 0.14, 'triangle', 0.18, 0.12);
+        playTone(783.99, 783.99, 0.16, 'triangle', 0.2, 0.24);
+        playTone(1046.5, 1046.5, 0.42, 'triangle', 0.22, 0.36);
+        playNoise(0.75, 0.1, 1400);
+      }
+    }
+
+    // === კონფეტი და ეფექტების ტექსტები ===
+    const confetti = [];
+    const feedbacks = [];
+
+    function spawnConfetti({ team, side, big }) {
+      const palette = team === 'red'
+        ? ['#ef4444', '#f87171', '#facc15', '#ffffff', '#fb923c']
+        : ['#3b82f6', '#60a5fa', '#facc15', '#ffffff', '#22d3ee'];
+      const count = big ? 160 : 95;
+      for (let i = 0; i < count; i++) {
+        let originX = W / 2, originY = H / 2;
+        let vx = (Math.random() - 0.5) * 16;
+        let vy = (Math.random() - 0.8) * 14;
+        if (!big && side === 'left') {
+          originX = 24;
+          originY = GOAL_TOP + Math.random() * (GOAL_BOTTOM - GOAL_TOP);
+          vx = 4 + Math.random() * 14;
+          vy = (Math.random() - 0.6) * 13;
+        } else if (!big && side === 'right') {
+          originX = W - 24;
+          originY = GOAL_TOP + Math.random() * (GOAL_BOTTOM - GOAL_TOP);
+          vx = -(4 + Math.random() * 14);
+          vy = (Math.random() - 0.6) * 13;
+        }
+        confetti.push({
+          x: originX, y: originY, vx, vy,
+          size: 5 + Math.random() * 6,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.25,
+          life: 1.0
+        });
+      }
+    }
+
+    socket.on('feedback', fb => {
+      feedbacks.push({ ...fb, life: 1.0 });
+    });
+
+    // === მენიუ და ლობი ===
+    document.getElementById('createBtn').onclick = () => {
+      unlockAudio();
+      errorText.textContent = '';
+      socket.emit('createRoom', { name: document.getElementById('nameInput').value });
+    };
+    document.getElementById('joinBtn').onclick = () => {
+      unlockAudio();
+      errorText.textContent = '';
+      socket.emit('joinRoom', {
+        code: document.getElementById('codeInput').value,
+        name: document.getElementById('nameInput').value
+      });
+    };
+    document.getElementById('switchBtn').onclick = () => socket.emit('switchTeam');
+    document.getElementById('gkBtn').onclick = () => socket.emit('toggleGK');
+    document.getElementById('botBtn').onclick = () => socket.emit('toggleBot');
+    document.getElementById('startBtn').onclick = () => socket.emit('startGame');
+    rematchBtn.onclick = () => socket.emit('startGame');
+
+    stadiumBtns.forEach(btn => {
+      btn.onclick = () => socket.emit('setStadium', btn.dataset.stadium);
+    });
+
+    socket.on('connect', () => { myId = socket.id; });
+    socket.on('errorMsg', msg => { errorText.textContent = msg; });
+    socket.on('sfx', playSfx);
+    socket.on('confetti', spawnConfetti);
+
+    function renderLobby(lobby) {
+      document.getElementById('lobbyCode').textContent = lobby.code;
+      const redList = document.getElementById('redList');
+      const blueList = document.getElementById('blueList');
+      redList.innerHTML = '';
+      blueList.innerHTML = '';
+      lobby.players.forEach(p => {
+        const div = document.createElement('div');
+        div.className = 'player-item';
+        div.textContent = p.name + (p.id === lobby.hostId ? ' 👑' : '');
+        (p.team === 'red' ? redList : blueList).appendChild(div);
+      });
+      const isHost = lobby.hostId === socket.id;
+      document.getElementById('gkBtn').textContent = `AI GK: ${lobby.aiGoalkeepers ? 'ON' : 'OFF'}`;
+      document.getElementById('gkBtn').disabled = !isHost;
+      document.getElementById('botBtn').textContent = `AI ბოტი: ${lobby.aiBot ? 'ON' : 'OFF'}`;
+      document.getElementById('botBtn').disabled = !isHost;
+      document.getElementById('startBtn').classList.toggle('hidden', !isHost);
+      document.getElementById('waitText').classList.toggle('hidden', isHost);
+
+      stadiumBtns.forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.stadium === lobby.stadium);
+        btn.disabled = !isHost;
+      });
+    }
+
+    socket.on('roomJoined', lobby => {
+      menuScreen.classList.add('hidden');
+      lobbyScreen.classList.remove('hidden');
+      renderLobby(lobby);
+    });
+    socket.on('lobbyUpdate', renderLobby);
+    socket.on('gameStarted', () => {
+      lobbyScreen.classList.add('hidden');
+      gameWrap.style.display = 'flex';
+      rematchBtn.style.display = 'none';
+    });
+    socket.on('state', state => {
+      gameState = state;
+      rematchBtn.style.display = (state.finished && state.hostId === socket.id) ? 'block' : 'none';
+    });
+
+    // === PC მართვა + მაუსით დამიზნება და Shot Timing ===
+    const keys = {};
+    let charging = false;
+    let chargeVal = 0;
+    let mousePos = { x: W / 2, y: H / 2, moved: false };
+
+    function getAimVector() {
+      if (!gameState) return { aimX: 1, aimY: 0 };
+      const me = gameState.players.find(p => p.id === myId);
+      if (!me) return { aimX: 1, aimY: 0 };
+      if (!isMobile && mousePos.moved) {
+        const dx = mousePos.x - me.x;
+        const dy = mousePos.y - me.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 5) return { aimX: dx / d, aimY: dy / d };
+      }
+      return { aimX: me.dirX, aimY: me.dirY };
+    }
+
+    canvas.addEventListener('mousemove', e => {
+      const rect = canvas.getBoundingClientRect();
+      mousePos.x = (e.clientX - rect.left) * (W / rect.width);
+      mousePos.y = (e.clientY - rect.top) * (H / rect.height);
+      mousePos.moved = true;
+    });
+
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+    canvas.addEventListener('mousedown', e => {
+      if (isMobile) return;
+      unlockAudio();
+      if (e.button === 0) {
+        // მარცხენა კლიკი — Shot Timing-ის დაწყება
+        charging = true;
+        chargeVal = 0.05;
+      } else if (e.button === 2) {
+        // მარჯვენა კლიკი — დრიბლინგ-ფინტი
+        socket.emit('action', { type: 'dribble' });
+      }
+    });
+
+    window.addEventListener('mouseup', e => {
+      if (e.button === 0 && charging) {
+        const { aimX, aimY } = getAimVector();
+        socket.emit('action', { type: 'shoot', timing: chargeVal, aimX, aimY });
+        charging = false;
+        chargeVal = 0;
+      }
+    });
+
+    window.addEventListener('keydown', e => {
+      const k = e.code;
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
+      if (!keys[k]) {
+        if (k === 'Space') socket.emit('action', { type: 'block' });
+        if (k === 'KeyE') {
+          const { aimX, aimY } = getAimVector();
+          socket.emit('action', { type: 'pass', aimX, aimY });
+        }
+        if (k === 'KeyF') socket.emit('action', { type: 'dribble' });
+      }
+      keys[k] = true;
+    });
+
+    window.addEventListener('keyup', e => {
+      keys[e.code] = false;
+    });
+
+    // === მობილურის Canvas ჯოისტიკი და ღილაკები ===
+    const joy = { active: false, id: null, baseX: 120, baseY: 480, x: 0, y: 0, r: 58 };
+    const touchBtns = [
+      { id: 'shoot',   label: 'SHOOT',  x: 905, y: 495, r: 44, color: '#ef4444', touchId: null },
+      { id: 'pass',    label: 'PASS',   x: 798, y: 525, r: 35, color: '#3b82f6', touchId: null },
+      { id: 'block',   label: 'BLOCK',  x: 805, y: 430, r: 34, color: '#0ea5e9', touchId: null },
+      { id: 'dribble', label: 'SKILL',  x: 912, y: 392, r: 33, color: '#f59e0b', touchId: null },
+      { id: 'sprint',  label: 'RUN',    x: 720, y: 485, r: 30, color: '#22c55e', touchId: null }
+    ];
+
+    function getCanvasPos(touch) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (touch.clientX - rect.left) * (W / rect.width),
+        y: (touch.clientY - rect.top) * (H / rect.height)
+      };
+    }
+
+    canvas.addEventListener('touchstart', e => {
+      e.preventDefault();
+      unlockAudio();
+      isMobile = true;
+      for (const t of e.changedTouches) {
+        const pos = getCanvasPos(t);
+        if (pos.x < W * 0.45 && !joy.active) {
+          joy.active = true; joy.id = t.identifier;
+          updateJoy(pos);
+        } else {
+          for (const b of touchBtns) {
+            if (Math.hypot(pos.x - b.x, pos.y - b.y) <= b.r + 12) {
+              b.touchId = t.identifier;
+              if (b.id === 'shoot') { charging = true; chargeVal = 0.05; }
+              if (b.id === 'pass') socket.emit('action', { type: 'pass' });
+              if (b.id === 'block') socket.emit('action', { type: 'block' });
+              if (b.id === 'dribble') socket.emit('action', { type: 'dribble' });
+            }
+          }
+        }
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', e => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (joy.active && t.identifier === joy.id) updateJoy(getCanvasPos(t));
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', e => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (joy.active && t.identifier === joy.id) {
+          joy.active = false; joy.id = null; joy.x = 0; joy.y = 0;
+        }
+        for (const b of touchBtns) {
+          if (b.touchId === t.identifier) {
+            b.touchId = null;
+            if (b.id === 'shoot' && charging) {
+              const { aimX, aimY } = getAimVector();
+              socket.emit('action', { type: 'shoot', timing: chargeVal, aimX, aimY });
+              charging = false; chargeVal = 0;
+            }
+          }
+        }
+      }
+    }, { passive: false });
+
+    function updateJoy(pos) {
+      const dx = pos.x - joy.baseX;
+      const dy = pos.y - joy.baseY;
+      const dist = Math.hypot(dx, dy);
+      joy.x = dist > 0 ? dx / Math.max(dist, joy.r) : 0;
+      joy.y = dist > 0 ? dy / Math.max(dist, joy.r) : 0;
+    }
+
+    setInterval(() => {
+      if (!gameState) return;
+      let ix = 0, iy = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
+      if (joy.active) { ix = joy.x; iy = joy.y; }
+
+      const sprintBtn = touchBtns.find(b => b.id === 'sprint');
+      const sprint = Boolean(keys['ShiftLeft'] || keys['ShiftRight'] || sprintBtn.touchId !== null);
+      socket.emit('input', { x: ix, y: iy, sprint });
+    }, 33);
+
+    // === სტადიონის თემები ===
+    const THEMES = {
+      classic: { s1: '#15803d', s2: '#166534', line: 'rgba(255,255,255,0.85)', goal: 'rgba(255,255,255,0.22)', post: '#f8fafc', glow: null },
+      futsal:  { s1: '#1d4ed8', s2: '#1e40af', line: 'rgba(255,255,255,0.9)',  goal: 'rgba(250,204,21,0.25)',  post: '#facc15', glow: null },
+      street:  { s1: '#334155', s2: '#2c3748', line: 'rgba(226,232,240,0.75)', goal: 'rgba(251,146,60,0.25)',  post: '#fb923c', glow: null },
+      neon:    { s1: '#090d16', s2: '#0d1322', line: '#22d3ee',                goal: 'rgba(232,121,249,0.22)', post: '#e879f9', glow: '#22d3ee' }
+    };
+
+    function drawPitch(stadiumName) {
+      const t = THEMES[stadiumName] || THEMES.classic;
+      for (let i = 0; i < 10; i++) {
+        ctx.fillStyle = i % 2 === 0 ? t.s1 : t.s2;
+        ctx.fillRect(i * (W / 10), 0, W / 10, H);
+      }
+      if (stadiumName === 'futsal') {
+        ctx.fillStyle = 'rgba(250,204,21,0.12)';
+        ctx.beginPath(); ctx.arc(W / 2, H / 2, 78, 0, Math.PI * 2); ctx.fill();
+      } else if (stadiumName === 'street') {
+        ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+        ctx.lineWidth = 1;
+        for (let y = 60; y < H; y += 60) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+      }
+      ctx.save();
+      ctx.strokeStyle = t.line;
+      ctx.lineWidth = 3;
+      if (t.glow) { ctx.shadowColor = t.glow; ctx.shadowBlur = 12; }
+      ctx.strokeRect(4, 4, W - 8, H - 8);
+      ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke();
+      ctx.beginPath(); ctx.arc(W / 2, H / 2, 78, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeRect(4, H / 2 - 140, 125, 280);
+      ctx.strokeRect(W - 129, H / 2 - 140, 125, 280);
+      ctx.restore();
+
+      ctx.fillStyle = t.line;
+      ctx.beginPath(); ctx.arc(W / 2, H / 2, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = t.goal;
+      ctx.fillRect(0, GOAL_TOP, 14, GOAL_BOTTOM - GOAL_TOP);
+      ctx.fillRect(W - 14, GOAL_TOP, 14, GOAL_BOTTOM - GOAL_TOP);
+      ctx.fillStyle = t.post;
+      [[0, GOAL_TOP], [0, GOAL_BOTTOM], [W, GOAL_TOP], [W, GOAL_BOTTOM]].forEach(([px, py]) => {
+        ctx.beginPath(); ctx.arc(px, py, 8, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+
+    // === ანიმაციური 2D ფეხბურთელის ხატვა ===
+    function drawHumanPlayer(p, isMe, isGK = false) {
+      const angle = Math.atan2(p.dirY || 0, p.dirX || 1);
+      const stride = Math.sin(p.animPhase || 0);
+      const sliding = (p.slideTimer || 0) > 0;
+      const kicking = (p.kickAnim || 0) > 0;
+      const skilling = (p.skillTimer || 0) > 0;
+
+      const jersey = isGK
+        ? (p.team === 'red' ? '#f59e0b' : '#10b981')
+        : (p.team === 'red' ? '#dc2626' : '#2563eb');
+      const jerseyAccent = isGK ? '#111827' : '#ffffff';
+      const skin = '#f1c27d';
+      const hair = p.team === 'red' ? '#1e293b' : '#451a03';
+
+      // ფეხქვეშ წრე საკუთარი მოთამაშის ან ფინტის აღსანიშნავად
+      if (isMe) {
+        ctx.strokeStyle = skilling ? '#facc15' : 'rgba(250,204,21,0.75)';
+        ctx.lineWidth = skilling ? 3.5 : 2;
+        ctx.beginPath(); ctx.ellipse(p.x, p.y + 4, 22, 18, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // ჩრდილი
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 7, sliding ? 24 : 16, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(angle);
+
+      // ფეხები და ბუცები
+      const leftFootX = sliding ? 16 : (kicking ? 15 : stride * 9);
+      const rightFootX = sliding ? 12 : (kicking ? -5 : -stride * 9);
+
+      // მარცხენა ფეხი
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.ellipse(leftFootX, -7, 7, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(leftFootX - 2, -9, 3, 4);
+
+      // მარჯვენა ფეხი
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.ellipse(rightFootX, 7, 7, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(rightFootX - 2, 5, 3, 4);
+
+      // შორტი
+      ctx.fillStyle = '#111827';
+      ctx.beginPath(); ctx.roundRect(-8, -10, 14, 20, 5); ctx.fill();
+
+      // ხელები
+      const armSwing = isGK ? 6 : -stride * 6;
+      ctx.fillStyle = skin;
+      ctx.beginPath(); ctx.ellipse(armSwing, -15, 6, 3.8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-armSwing, 15, 6, 3.8, 0, 0, Math.PI * 2); ctx.fill();
+      if (isGK) {
+        // მეკარის ხელთათმანები
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(9, -15, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(9, 15, 4.5, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // ტანი / ფეხბურთის მაისური
+      ctx.fillStyle = jersey;
+      ctx.beginPath();
+      ctx.roundRect(sliding ? -14 : -9, -13, 18, 26, 8);
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = jerseyAccent;
+      ctx.stroke();
+
+      // მაისურის ზოლი
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(sliding ? -12 : -7, -3, 14, 6);
+
+      // თავი და თმა
+      const headX = sliding ? -6 : 2;
+      ctx.fillStyle = skin;
+      ctx.beginPath(); ctx.arc(headX, 0, 8.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = hair;
+      ctx.beginPath(); ctx.arc(headX - 2, 0, 8.2, Math.PI * 0.55, Math.PI * 1.45); ctx.fill();
+
+      ctx.restore();
+
+      // მაისურის ნომერი ან GK ნიშანი
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(isGK ? 'GK' : (p.name || ''), p.x, p.y - 24);
+    }
+
+    // === ბურთის ხატვა ===
+    let ballSpin = 0;
+    function drawBall(b) {
+      const spd = Math.hypot(b.vx, b.vy);
+      ballSpin += spd * 0.055;
+
+      // PERFECT დარტყმის ცეცხლოვანი კუდი
+      if (b.fire > 0) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.7, b.fire);
+        ctx.fillStyle = '#fb923c';
+        ctx.beginPath(); ctx.arc(b.x - b.vx * 0.9, b.y - b.vy * 0.9, b.r * 1.1, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(b.x - b.vx * 0.45, b.y - b.vy * 0.45, b.r * 0.9, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.beginPath(); ctx.arc(b.x + 2, b.y + 5, b.r, 0, Math.PI * 2); ctx.fill();
+
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(ballSpin);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = '#0f172a';
+      ctx.stroke();
+
+      // კლასიკური შავი პანელები
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.arc(0, 0, 3.6, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 5; i++) {
+        const a = (i * Math.PI * 2) / 5;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * 8.2, Math.sin(a) * 8.2, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // === Shot Timing ზოლის ხატვა ===
+    function drawShotTimingBar(me) {
+      const barW = 72, barH = 10;
+      const bx = me.x - barW / 2;
+      const by = me.y + 32;
+
+      ctx.fillStyle = 'rgba(15,23,42,0.88)';
+      ctx.beginPath(); ctx.roundRect(bx - 2, by - 2, barW + 4, barH + 4, 5); ctx.fill();
+
+      // TOO EARLY ზონა
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(bx, by, barW * 0.62, barH);
+      // PERFECT მწვანე ზონა (62% - 80%)
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(bx + barW * 0.62, by, barW * 0.18, barH);
+      // TOO LATE წითელი ზონა
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(bx + barW * 0.80, by, barW * 0.20, barH);
+
+      // მოძრავი მაჩვენებელი
+      const markerX = bx + barW * chargeVal;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(markerX - 2, by - 3, 4, barH + 6);
+    }
+
+    function loop() {
+      requestAnimationFrame(loop);
+      if (charging) {
+        chargeVal = Math.min(1, chargeVal + 0.022);
+      }
+      if (!gameState) return;
+
+      drawPitch(gameState.stadium);
+
+      const me = gameState.players.find(p => p.id === myId);
+
+      // დამიზნების მსუბუქი ისარი PC-ზე
+      if (me && !isMobile && (gameState.ball.ownerId === myId || charging)) {
+        const { aimX, aimY } = getAimVector();
+        ctx.save();
+        ctx.strokeStyle = charging ? 'rgba(250,204,21,0.85)' : 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = charging ? 3 : 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(me.x + aimX * 24, me.y + aimY * 24);
+        ctx.lineTo(me.x + aimX * (charging ? 95 : 62), me.y + aimY * (charging ? 95 : 62));
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // AI მეკარეები
+      if (gameState.gks) {
+        Object.values(gameState.gks).forEach(gk => drawHumanPlayer(gk, false, true));
+      }
+
+      // მოთამაშეები
+      gameState.players.forEach(p => {
+        const isMe = p.id === myId;
+        drawHumanPlayer(p, isMe, false);
+        if (isMe) {
+          // Stamina ზოლი
+          ctx.fillStyle = 'rgba(0,0,0,0.55)';
+          ctx.fillRect(p.x - 20, p.y + 23, 40, 5);
+          ctx.fillStyle = '#4ade80';
+          ctx.fillRect(p.x - 20, p.y + 23, 40 * (p.stamina / 100), 5);
+          if (charging) drawShotTimingBar(p);
+        }
+      });
+
+      // ბურთი
+      drawBall(gameState.ball);
+
+      // მცურავი ტექსტები (PERFECT, BLOCK, SKILL...)
+      for (let i = feedbacks.length - 1; i >= 0; i--) {
+        const f = feedbacks[i];
+        f.y -= 0.7;
+        f.life -= 0.02;
+        if (f.life <= 0) { feedbacks.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = f.life;
+        ctx.font = 'bold 16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 4;
+        ctx.strokeText(f.text, f.x, f.y);
+        ctx.fillStyle = f.color || '#fff';
+        ctx.fillText(f.text, f.x, f.y);
+        ctx.restore();
+      }
+
+      // კონფეტი
+      for (let i = confetti.length - 1; i >= 0; i--) {
+        const c = confetti[i];
+        c.x += c.vx; c.y += c.vy;
+        c.vx *= 0.97; c.vy = c.vy * 0.97 + 0.16;
+        c.rot += c.vrot; c.life -= 0.011;
+        if (c.life <= 0) { confetti.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, c.life);
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.rot);
+        ctx.fillStyle = c.color;
+        ctx.fillRect(-c.size / 2, -c.size * 0.35, c.size, c.size * 0.7);
+        ctx.restore();
+      }
+
+      // ანგარიშის დაფა
+      const mins = Math.floor(gameState.timeLeft / 60);
+      const secs = String(gameState.timeLeft % 60).padStart(2, '0');
+      ctx.fillStyle = 'rgba(15,23,42,0.88)';
+      ctx.beginPath(); ctx.roundRect(W / 2 - 125, 10, 250, 42, 12); ctx.fill();
+      ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#f87171'; ctx.fillText(gameState.score.red, W / 2 - 75, 38);
+      ctx.fillStyle = '#facc15'; ctx.fillText(gameState.timeLeft === 0 && !gameState.finished ? 'GOLDEN GOAL' : `${mins}:${secs}`, W / 2, 37);
+      ctx.fillStyle = '#60a5fa'; ctx.fillText(gameState.score.blue, W / 2 + 75, 38);
+
+      // გოლის / ფინალის ბანერი
+      if (gameState.lastGoalText || gameState.finished) {
+        ctx.fillStyle = 'rgba(15,23,42,0.78)';
+        ctx.fillRect(0, H / 2 - 55, W, 110);
+        ctx.fillStyle = '#facc15';
+        ctx.font = 'bold 34px sans-serif';
+        let txt = gameState.lastGoalText;
+        if (gameState.finished) {
+          txt = gameState.score.red > gameState.score.blue
+            ? '🏆 წითლებმა გაიმარჯვეს!'
+            : '🏆 ლურჯებმა გაიმარჯვეს!';
+        }
+        ctx.fillText(txt, W / 2, H / 2 + 12);
+      }
+
+      // მობილურის ღილაკები
+      if (isMobile) {
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(joy.baseX, joy.baseY, joy.r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.arc(joy.baseX + joy.x * joy.r * 0.7, joy.baseY + joy.y * joy.r * 0.7, 24, 0, Math.PI * 2); ctx.fill();
+
+        touchBtns.forEach(btn => {
+          ctx.fillStyle = btn.color;
+          ctx.beginPath(); ctx.arc(btn.x, btn.y, btn.r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(btn.label, btn.x, btn.y + 4);
+        });
+        ctx.globalAlpha = 1;
+      }
+    }
+    loop();
+  </script>
+</body>
+</html>
